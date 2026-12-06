@@ -1,0 +1,4 @@
+public/cats/
+node_modules/
+.vercel/
+.env*
