@@ -1,7 +1,7 @@
 // Shared helpers. Talks to Upstash Redis over REST (no npm packages needed).
 const DB = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const TOTAL = 1000;
+const TOTAL = 100;
 const PRIZES = require('./_catalog.json').prizes;                 // built from cats.csv
 const PRIZE_OF = Object.fromEntries(PRIZES.map(p => [p.cat, p]));
 const COLORS = ['#ff5d73','#ff9f1c','#ffd23f','#2ec27e','#00b4d8','#4361ee','#9d4edd','#f72585','#80b918','#06d6a0','#ff7b00','#7209b7'];

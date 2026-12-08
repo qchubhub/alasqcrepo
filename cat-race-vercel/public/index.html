@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cat Race 1–1000</title>
+<title>Cat Race 1–100</title>
 <style>
 :root{--ink:#1d1a2b;--sky:#b8c7ff;--paper:#fffdf8;--tile:#e9edff;--pink:#ff5d8f;--sun:#ffd23f}
 *{box-sizing:border-box}
@@ -92,11 +92,11 @@ input{font:inherit;border:3px solid var(--ink);border-radius:10px;padding:8px 10
 <body>
 <div class="wrap">
   <header>
-    <h1>Cat Race <span>1–1000</span></h1>
+    <h1>Cat Race <span>1–100</span></h1>
     <div class="stat">
       <span class="pill"><span class="dot off" id="dot"></span><span id="mode">Connecting…</span></span>
       <span class="pill">Round <b id="round">1</b></span>
-      <span class="pill"><b id="claimed">0</b> / 1000 opened</span>
+      <span class="pill"><b id="claimed">0</b> / 100 opened</span>
     </div>
   </header>
 
@@ -113,7 +113,7 @@ input{font:inherit;border:3px solid var(--ink);border-radius:10px;padding:8px 10
     <section class="card target">
       <h2>🎁 Find these cats!</h2>
       <div class="prizes" id="prizes"></div>
-      <p class="tcap">They hide behind the 1000 buttons. Open a button to find out — the first to open a prize cat wins that prize!</p>
+      <p class="tcap">They hide behind the 100 buttons. Open a button to find out — the first to open a prize cat wins that prize!</p>
     </section>
     <section class="card stage">
       <div class="frame" id="frame"><p class="hint">Press a number. Be first, and the cat is yours!</p></div>
@@ -135,7 +135,7 @@ input{font:inherit;border:3px solid var(--ink);border-radius:10px;padding:8px 10
 <div id="toast" role="status"></div>
 
 <script>
-const TOTAL = 1000, PAGE = 100, $ = id => document.getElementById(id);
+const TOTAL = 100, PAGE = 100, $ = id => document.getElementById(id);
 const rid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);   // works on plain http too
 const me = { id: localStorage.catId || (localStorage.catId = rid()), name: localStorage.catName || '' };
 let S = { round: 1, claims: {}, players: [], prizes: [] }, page = 0, net, CAT = { files: {} };
@@ -281,7 +281,7 @@ function showFinal(d) {                                // every prize is found -
   $('endArt').innerHTML = win ? '<div class="trophy">🏆</div>' : CRY;
   $('endT').textContent = win ? (mine.some(p => p.rank === 1) ? 'You won the GRAND PRIZE!' : `You won ${mine.length} prize${mine.length > 1 ? 's' : ''}!`) : 'All prizes found!';
   $('endL').innerHTML = d.prizes.map(p => `${p.rank === 1 ? '🏆' : p.rank + '.'} ${p.name}: <b>${p.winner.name}</b>`).join('<br>');
-  const until = Date.now() + d.nextIn, tick = () => { const n = Math.max(0, Math.ceil((until - Date.now()) / 1000)); $('endS').textContent = n > 0 ? `Next round in ${n}…` : 'Starting the next round…'; };
+  const until = Date.now() + d.nextIn, tick = () => { const n = Math.max(0, Math.ceil((until - Date.now()) / 100)); $('endS').textContent = n > 0 ? `Next round in ${n}…` : 'Starting the next round…'; };
   tick(); endTimer = setInterval(tick, 250); $('end').hidden = false; if (win) fireworks(Math.max(4000, d.nextIn));
 }
 function hideEnd() { $('end').hidden = true; clearInterval(endTimer); clearTimeout(hideT); stopFx(); }

@@ -54,7 +54,7 @@ function cat(n){
 const EXT=['jpg','jpeg','png','webp','gif','svg'];          // your own photos win over the generated .svg
 const list=()=>new Map(fs.readdirSync('public/cats').map(f=>[f.toLowerCase(),f]));
 let have=list(), made=0;
-for(let n=1;n<=1000;n++) if(!EXT.some(e=>have.has(`${n}.${e}`))){ fs.writeFileSync(`public/cats/${n}.svg`,cat(n)); made++; }
+for(let n=1;n<=100;n++) if(!EXT.some(e=>have.has(`${n}.${e}`))){ fs.writeFileSync(`public/cats/${n}.svg`,cat(n)); made++; }
 have=list();
 
 // ---- cats.csv: number,filename,prize_rank,prize_name,notes ----
@@ -66,7 +66,7 @@ if(fs.existsSync('cats.csv')){
 }
 const ord=n=>n===1?'Grand Prize':`${n}${[,'st','nd','rd'][n%100>>3^1&&n%10]||'th'} Prize`;
 const files={}, prizes=[];
-for(let n=1;n<=1000;n++){
+for(let n=1;n<=100;n++){
   const r=rows[n]||{};
   const f=[r.filename,...EXT.map(e=>`${n}.${e}`)].filter(Boolean).map(x=>have.get(x.toLowerCase())).find(Boolean);
   if(!f) throw new Error(`cats.csv: no picture found for cat ${n} (looked for ${r.filename||n+'.*'} in public/cats)`);
