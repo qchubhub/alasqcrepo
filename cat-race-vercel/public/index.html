@@ -61,8 +61,15 @@ input{font:inherit;border:3px solid var(--ink);border-radius:10px;padding:8px 10
 #toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,40px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .target{background:#fff3b0}
-.tframe{width:100%;aspect-ratio:1;border:3px dashed var(--ink);border-radius:14px;overflow:hidden;background:var(--tile)}
-.tframe img{width:100%;height:100%;display:block}
+.prizes{display:flex;flex-wrap:wrap;gap:10px 8px;align-items:flex-end;justify-content:center}
+.pz{position:relative;border:3px solid var(--ink);border-radius:12px;background:var(--tile);overflow:hidden;box-shadow:3px 3px 0 var(--ink)}
+.pz img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.pz .tag{position:absolute;left:0;top:0;background:var(--sun);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);border-bottom-right-radius:8px;padding:0 7px;font-size:12px;font-weight:800;line-height:1.5}
+.pz.grand{width:100%;max-width:250px;border-width:4px;box-shadow:5px 5px 0 var(--ink)}
+.pz.grand .tag{font-size:15px;padding:2px 12px;background:linear-gradient(#ffe066,#ffb703)}
+.pz.found img{filter:grayscale(1) opacity(.5)}
+.pz .by{position:absolute;left:0;right:0;bottom:0;background:var(--ink);color:#fff;font-size:11px;padding:1px 4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#endL{text-align:left;margin:8px 0;font-size:14px;line-height:1.6}
 .tcap{margin:8px 0 0;font-size:14px}
 .b.gold{box-shadow:0 0 0 3px var(--sun),inset 0 0 0 3px var(--c)}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
@@ -104,9 +111,9 @@ input{font:inherit;border:3px solid var(--ink);border-radius:10px;padding:8px 10
       <p>Multiplayer needs its database. Owner: in Vercel open this project, go to <b>Storage</b>, connect <b>Upstash Redis</b>, then <b>Redeploy</b>. This page retries by itself.</p>
     </section>
     <section class="card target">
-      <h2>🎯 Find this cat!</h2>
-      <div class="tframe"><img id="tImg" alt="The target cat to find"></div>
-      <p class="tcap">Cat <b id="tNum">…</b> is hiding behind one of the 1000 buttons. The first to open it wins!</p>
+      <h2>🎁 Find these cats!</h2>
+      <div class="prizes" id="prizes"></div>
+      <p class="tcap">They hide behind the 1000 buttons. Open a button to find out — the first to open a prize cat wins that prize!</p>
     </section>
     <section class="card stage">
       <div class="frame" id="frame"><p class="hint">Press a number. Be first, and the cat is yours!</p></div>
@@ -124,14 +131,16 @@ input{font:inherit;border:3px solid var(--ink);border-radius:10px;padding:8px 10
   <button class="btn" id="go">Join the race</button>
 </dialog>
 <canvas id="fx" hidden></canvas>
-<div id="end" role="status" aria-live="polite" hidden><div class="endbox"><div id="endArt"></div><h2 id="endT"></h2><p id="endS"></p></div></div>
+<div id="end" role="status" aria-live="polite" hidden><div class="endbox"><div id="endArt"></div><h2 id="endT"></h2><div id="endL"></div><p id="endS"></p></div></div>
 <div id="toast" role="status"></div>
 
 <script>
 const TOTAL = 1000, PAGE = 100, $ = id => document.getElementById(id);
 const rid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);   // works on plain http too
 const me = { id: localStorage.catId || (localStorage.catId = rid()), name: localStorage.catName || '' };
-let S = { round: 1, claims: {}, players: [] }, page = 0, net;
+let S = { round: 1, claims: {}, players: [], prizes: [] }, page = 0, net, CAT = { files: {} };
+const imgSrc = n => 'cats/' + ((CAT.files && CAT.files[n]) || n + '.svg');
+const isPrize = c => (S.prizes || []).some(p => p.cat === c);
 
 /* ---------- rendering ---------- */
 const pcolor = id => (S.players.find(p => p.id === id) || {}).color || '#888';
@@ -141,8 +150,8 @@ const claimedCount = () => Object.keys(S.claims).length;
 function paintBtn(el, n) {
   const c = S.claims[n]; el.className = 'b'; el.innerHTML = n;
   if (c) {
-    el.classList.add('taken'); el.style.setProperty('--c', pcolor(c.p)); if (c.c === S.target) el.classList.add('gold');
-    el.innerHTML = `<img src="cats/${c.c}.svg" alt="" loading="lazy" width="80" height="80"><span class="n">${n}</span>`;
+    el.classList.add('taken'); el.style.setProperty('--c', pcolor(c.p)); if (isPrize(c.c)) el.classList.add('gold');
+    el.innerHTML = `<img src="${imgSrc(c.c)}" alt="" loading="lazy" width="80" height="80"><span class="n">${n}</span>`;
     el.setAttribute('aria-label', `Button ${n}, caught by ${pname(c.p)}`);
   } else el.setAttribute('aria-label', `Button ${n}`);
 }
@@ -168,13 +177,19 @@ function renderPlayers() {
   const ps = [...S.players].sort((a, b) => (b.wins || 0) - (a.wins || 0) || b.count - a.count);
   $('players').innerHTML = ps.map(p => `<li class="pl ${p.id === me.id ? 'me' : ''} ${p.online ? '' : 'off'}" style="--c:${p.color}"><i></i><span>${p.name}</span><small>${p.count} opened</small><b>🏆${p.wins || 0}</b></li>`).join('');
 }
-function renderTop() {
-  $('round').textContent = S.round; $('claimed').textContent = claimedCount();
-  if (S.target) { const t = $('tImg'), src = `cats/${S.target}.svg`; if (t.getAttribute('src') !== src) t.src = src; $('tNum').textContent = '#' + S.target; }
+let prizeSig = '';
+function renderPrizes() {
+  const sig = JSON.stringify((S.prizes || []).map(p => [p.rank, p.cat, p.winner && p.winner.id]));
+  if (sig === prizeSig) return; prizeSig = sig;
+  $('prizes').innerHTML = (S.prizes || []).map(p => {
+    const grand = p.rank === 1, w = grand ? '' : `width:${Math.max(40, 78 - (p.rank - 2) * 10)}px`;   // rank 2 biggest ... smaller each rank
+    return `<div class="pz ${grand ? 'grand' : ''} ${p.winner ? 'found' : ''}" style="${w}" title="${p.name}"><img src="${imgSrc(p.cat)}" alt="${p.name}: cat ${p.cat}"><span class="tag">${grand ? '🏆 ' + p.name : p.rank}</span>${p.winner ? `<span class="by">✔ ${p.winner.name}</span>` : ''}</div>`;
+  }).join('');
 }
+function renderTop() { $('round').textContent = S.round; $('claimed').textContent = claimedCount(); renderPrizes(); }
 function showCat(n, c, who) {
   const f = $('frame'); f.classList.remove('pop'); void f.offsetWidth;
-  f.innerHTML = `<img src="cats/${c}.svg" alt="Cat number ${c}">`; f.classList.add('pop');
+  f.innerHTML = `<img src="${imgSrc(c)}" alt="Cat number ${c}">`; f.classList.add('pop');
   $('cap').innerHTML = `Button <b>${n}</b> → Cat <b>#${c}</b><br>${who}`;
 }
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1800); }
@@ -198,10 +213,10 @@ $('grid').addEventListener('click', async e => {
   const el = e.target.closest('.b'); if (!el) return; const n = +el.dataset.n, c = S.claims[n];
   if (c) { showCat(n, c.c, `Opened by ${pname(c.p)}`); return; }
   const r = await net.claim(n);
-  if (r.ok) { showCat(n, r.c, r.win ? '🎉 THAT’S THE ONE!' : 'Not the target… keep looking!'); }
-  else { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 300); toast(r.stale ? 'A new round just started!' : r.over ? 'Round over — someone already won!' : `Too slow! ${r.by} opened ${n} first.`); }
+  if (r.ok) { showCat(n, r.c, r.win ? `🎉 You found the ${r.name}!` : 'Not a prize cat… keep looking!'); }
+  else { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 300); toast(r.stale ? 'A new round just started!' : r.over ? 'Every prize has been found!' : `Too slow! ${r.by} opened ${n} first.`); }
 });
-$('reset').onclick = () => { if (S.winner || confirm('Skip to a new round for everyone?')) net.reset(); };
+$('reset').onclick = () => { const done = S.prizes && S.prizes.length && S.prizes.every(p => p.winner); if (done || confirm('Skip to a new round for everyone?')) net.reset(); };
 
 /* ---------- online mode: polls the /api functions ---------- */
 function onlineNet() {
@@ -213,13 +228,13 @@ function onlineNet() {
     try {
       const d = await fetch(`/api/state?id=${me.id}&round=${synced ? S.round : 0}&have=${claimedCount()}`, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
       $('dot').className = 'dot'; $('mode').textContent = 'Live';
+      const first = !synced;
       if (d.claims && (!synced || d.round !== S.round)) { synced = true; onEvent('snapshot', d); }
       else {
         if (d.claims) for (const [b, v] of Object.entries(d.claims)) if (!S.claims[b]) onEvent('claim', { b: +b, c: v.c, p: v.p, players: d.players });
         S.players = d.players;
       }
-      S.target = d.target; S.winner = d.winner; renderPlayers(); renderTop();
-      if (d.winner && ended !== d.round) endGame(d.round, d.winner, d.nextIn);
+      S.prizes = d.prizes; renderPlayers(); renderTop(); checkPrizes(d, first);
     } catch { $('dot').className = 'dot off'; $('mode').textContent = 'Reconnecting…'; }
     busy = false;
   }
@@ -230,7 +245,7 @@ function onlineNet() {
         const r = await post('/api/claim', { btn: n, round: S.round });
         if (r.ok) {
           onEvent('claim', { b: n, c: r.c, p: me.id, players: S.players.map(p => p.id === me.id ? { ...p, count: p.count + 1, wins: (p.wins || 0) + (r.win ? 1 : 0) } : p) });
-          if (r.win) { S.winner = { id: me.id, name: me.name }; endGame(S.round, S.winner, 8000); }
+          if (r.win) { seenP.add(S.round + ':' + r.rank); showResult({ rank: r.rank, name: r.name, winner: { id: me.id, name: me.name } }, true, 4500); }
         }
         else tick();
         return r;
@@ -242,18 +257,34 @@ function onlineNet() {
 
 /* ---------- round end: fireworks for the winner, crying face for everyone else ---------- */
 const CRY = `<svg class="cry" viewBox="0 0 120 130" role="img" aria-label="Crying face"><circle cx="60" cy="62" r="52" fill="#ffd23f" stroke="#1d1a2b" stroke-width="4"/><path d="M28 40L50 34M92 40L70 34" stroke="#1d1a2b" stroke-width="5" stroke-linecap="round"/><path d="M34 54Q43 64 52 54M68 54Q77 64 86 54" stroke="#1d1a2b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M38 98Q60 70 82 98Q60 90 38 98Z" fill="#7a2b2b" stroke="#1d1a2b" stroke-width="4" stroke-linejoin="round"/><path class="tear" d="M38 64q-6 10 0 12q6-2 0-12z"/><path class="tear t3" d="M50 64q-6 10 0 12q6-2 0-12z"/><path class="tear t2" d="M70 64q-6 10 0 12q6-2 0-12z"/><path class="tear t4" d="M82 64q-6 10 0 12q6-2 0-12z"/></svg>`;
-let ended = 0, endTimer, fxRun = false;
-function endGame(round, w, nextIn) {
-  ended = round; const win = w.id === me.id;
-  $('end').querySelector('.endbox').className = 'endbox' + (win ? ' win' : '');
-  $('endArt').innerHTML = win ? '<div class="trophy">🏆</div>' : CRY;
-  $('endT').textContent = win ? 'You found it first!' : `${w.name} found it first!`;
-  const until = Date.now() + (nextIn == null ? 8000 : nextIn);
-  const tick = () => { const s = Math.max(0, Math.ceil((until - Date.now()) / 1000)); $('endS').textContent = s > 0 ? `Next round in ${s}…` : 'Starting the next round…'; };
-  clearInterval(endTimer); tick(); endTimer = setInterval(tick, 250);
-  $('end').hidden = false; if (win) fireworks(Math.max(4000, until - Date.now()));
+let endTimer, hideT, fxRun = false, finalFor = 0; const seenP = new Set();
+const box = win => { $('end').querySelector('.endbox').className = 'endbox' + (win ? ' win' : ''); };
+function checkPrizes(d, silent) {                      // silent = we just opened the page, don't replay old wins
+  const key = p => d.round + ':' + p.rank, fresh = d.prizes.filter(p => p.winner && !seenP.has(key(p)));
+  fresh.forEach(p => seenP.add(key(p)));
+  if (d.prizes.length && d.prizes.every(p => p.winner)) { if (finalFor !== d.round) showFinal(d); return; }
+  if (silent || !fresh.length) return;
+  const mine = fresh.find(p => p.winner.id === me.id);
+  showResult(mine || fresh.sort((a, b) => a.rank - b.rank)[0], !!mine, 4500);
 }
-function hideEnd() { $('end').hidden = true; clearInterval(endTimer); stopFx(); }
+function showResult(p, win, ms) {                      // one prize was just found - the game keeps going
+  clearInterval(endTimer); clearTimeout(hideT); box(win);
+  $('endArt').innerHTML = win ? '<div class="trophy">🏆</div>' : CRY;
+  $('endT').textContent = win ? (p.rank === 1 ? 'You found the GRAND PRIZE!' : `You found the ${p.name}!`) : `${p.winner.name} found the ${p.name}!`;
+  $('endL').innerHTML = ''; $('endS').textContent = win ? 'Amazing!' : 'Too slow… keep looking!';
+  $('end').hidden = false; if (win) fireworks(ms + 800);
+  hideT = setTimeout(hideEnd, ms);
+}
+function showFinal(d) {                                // every prize is found - next round starts soon
+  finalFor = d.round; clearInterval(endTimer); clearTimeout(hideT);
+  const mine = d.prizes.filter(p => p.winner.id === me.id), win = mine.length > 0; box(win);
+  $('endArt').innerHTML = win ? '<div class="trophy">🏆</div>' : CRY;
+  $('endT').textContent = win ? (mine.some(p => p.rank === 1) ? 'You won the GRAND PRIZE!' : `You won ${mine.length} prize${mine.length > 1 ? 's' : ''}!`) : 'All prizes found!';
+  $('endL').innerHTML = d.prizes.map(p => `${p.rank === 1 ? '🏆' : p.rank + '.'} ${p.name}: <b>${p.winner.name}</b>`).join('<br>');
+  const until = Date.now() + d.nextIn, tick = () => { const n = Math.max(0, Math.ceil((until - Date.now()) / 1000)); $('endS').textContent = n > 0 ? `Next round in ${n}…` : 'Starting the next round…'; };
+  tick(); endTimer = setInterval(tick, 250); $('end').hidden = false; if (win) fireworks(Math.max(4000, d.nextIn));
+}
+function hideEnd() { $('end').hidden = true; clearInterval(endTimer); clearTimeout(hideT); stopFx(); }
 function stopFx() { fxRun = false; $('fx').hidden = true; }
 function fireworks(ms) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -281,8 +312,9 @@ function begin() {
   });
 }
 const dlg = $('join');
-if (me.name) begin();
-else { dlg.showModal(); $('nm').focus(); }
+fetch('catalog.json', { cache: 'no-cache' }).then(r => r.json()).then(c => { CAT = c; }).catch(() => {}).finally(() => {
+  renderGrid(); if (me.name) begin(); else { dlg.showModal(); $('nm').focus(); }
+});
 $('go').onclick = () => { me.name = $('nm').value.trim().slice(0, 16) || 'Cat Fan'; localStorage.catName = me.name; dlg.close(); begin(); };
 $('nm').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 renderGrid();

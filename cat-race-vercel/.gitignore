@@ -1,4 +1,5 @@
-public/cats/
+public/catalog.json
+api/_catalog.json
 node_modules/
 .vercel/
 .env*
